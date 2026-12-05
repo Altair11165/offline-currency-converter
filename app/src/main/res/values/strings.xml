@@ -41,6 +41,10 @@
     <string name="swap_currencies">Swap currencies</string>
     <string name="add_currency">Add currency</string>
     <string name="remove_currency">Remove currency</string>
+    <string name="currency_amount">%1$s amount</string>
+    <string name="no_rate">No rate · pull down to sync</string>
+    <string name="copy_all_amounts">Copy all amounts</string>
+    <string name="remove">Remove</string>
     <string name="recent_conversions">Recent Conversions</string>
 
     <!-- Currency Picker -->

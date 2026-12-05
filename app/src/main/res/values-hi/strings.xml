@@ -58,6 +58,10 @@
     <string name="swap_currencies">मुद्राएं बदलें</string>
     <string name="add_currency">मुद्रा जोड़ें</string>
     <string name="remove_currency">मुद्रा हटाएँ</string>
+    <string name="currency_amount">%1$s राशि</string>
+    <string name="no_rate">कोई दर नहीं · सिंक करने के लिए नीचे खींचें</string>
+    <string name="copy_all_amounts">सभी राशियाँ कॉपी करें</string>
+    <string name="remove">हटाएँ</string>
     <string name="recent_conversions">हाल के परिवर्तन</string>
 
     <!-- Currency Picker -->

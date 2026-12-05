@@ -48,10 +48,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.offlinecurrencyconverter.app.R
 import com.offlinecurrencyconverter.app.ui.components.ConversionCard
-import com.offlinecurrencyconverter.app.ui.components.CurrencyPickerBottomSheet
-import com.offlinecurrencyconverter.app.ui.components.NumberFormatter
+import com.offlinecurrencyconverter.app.ui.components.CurrencyRow
 import com.offlinecurrencyconverter.app.ui.components.RateChart
 import com.offlinecurrencyconverter.app.ui.components.RateChartSummary
+import com.offlinecurrencyconverter.app.ui.components.CurrencyPickerBottomSheet
+import com.offlinecurrencyconverter.app.ui.components.NumberFormatter
 import com.offlinecurrencyconverter.app.ui.components.RecentConversionItem
 
 @OptIn(ExperimentalMaterialApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -69,9 +70,14 @@ fun ConvertScreen(
     var pickerRow by remember { mutableStateOf<Int?>(null) }
     val addRowIndex = 2 + uiState.extraCurrencies.size
     val rowCurrencies = listOf(uiState.sourceCurrency, uiState.targetCurrency) + uiState.extraCurrencies
-    val rowTexts = rowCurrencies.indices.map { row ->
-        if (row == uiState.activeRow) amount
-        else uiState.rowValues.getOrNull(row)?.let { NumberFormatter.formatAmount(it, 2) } ?: ""
+    val rows = rowCurrencies.mapIndexed { row, currency ->
+        val value = uiState.rowValues.getOrNull(row)
+        CurrencyRow(
+            currency = currency,
+            text = if (row == uiState.activeRow) amount else value?.let { NumberFormatter.formatAmount(it, 2) } ?: "",
+            // Values exist for the other rows, but none for this currency.
+            noRate = row != uiState.activeRow && uiState.rowValues.isNotEmpty() && value == null
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -153,21 +159,14 @@ fun ConvertScreen(
 
                 item {
                     ConversionCard(
-                        amount = rowTexts[0],
-                        onAmountChange = viewModel::onAmountChange,
-                        sourceCurrency = uiState.sourceCurrency,
-                        targetCurrency = uiState.targetCurrency,
-                        onSourceCurrencyClick = { pickerRow = 0 },
-                        onTargetCurrencyClick = { pickerRow = 1 },
-                        onSwap = viewModel::swapCurrencies,
-                        conversionResult = uiState.conversionResult,
+                        rows = rows,
+                        activeRow = uiState.activeRow,
+                        onRowAmountChange = viewModel::onRowAmountChange,
+                        onRowCurrencyClick = { pickerRow = it },
+                        rowRate = uiState.rowRate,
                         error = uiState.error,
                         lastSyncTime = uiState.lastSyncTime,
                         multiCurrencyConversions = uiState.multiCurrencyConversions,
-                        otherRowTexts = rowTexts.drop(1),
-                        extraCurrencies = uiState.extraCurrencies,
-                        onRowAmountChange = viewModel::onRowAmountChange,
-                        onRowCurrencyClick = { pickerRow = it },
                         onRemoveRow = viewModel::removeRow,
                         onAddRow = { pickerRow = addRowIndex }
                     )

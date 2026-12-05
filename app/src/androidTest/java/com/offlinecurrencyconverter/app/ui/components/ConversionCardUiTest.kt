@@ -52,20 +52,20 @@ class ConversionCardUiTest {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
-    fun TC_C004_swapButtonDisplayed() {
-        composeTestRule.onNodeWithTag("swap_button")
+    fun TC_C004_addRowButtonDisplayed() {
+        composeTestRule.onNodeWithTag("add_row_button")
             .assertIsDisplayed()
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
-    fun TC_C005_swapButtonClickable() {
-        composeTestRule.onNodeWithTag("swap_button")
-            .performClick()
+    fun TC_C005_toRowAcceptsTyping() {
+        composeTestRule.onNodeWithTag("amount_input_1")
+            .performTextInput("50")
 
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("swap_button")
+        composeTestRule.onNodeWithTag("amount_input_1")
             .assertIsDisplayed()
     }
 

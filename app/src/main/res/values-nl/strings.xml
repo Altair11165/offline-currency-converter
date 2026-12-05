@@ -58,6 +58,10 @@
     <string name="swap_currencies">Valuta omwisselen</string>
     <string name="add_currency">Valuta toevoegen</string>
     <string name="remove_currency">Valuta verwijderen</string>
+    <string name="currency_amount">Bedrag in %1$s</string>
+    <string name="no_rate">Geen koers · trek omlaag om te synchroniseren</string>
+    <string name="copy_all_amounts">Alle bedragen kopiëren</string>
+    <string name="remove">Verwijderen</string>
     <string name="recent_conversions">Recente conversies</string>
 
     <!-- Currency Picker -->

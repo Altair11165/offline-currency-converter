@@ -58,6 +58,10 @@
     <string name="swap_currencies">Обменять валюты</string>
     <string name="add_currency">Добавить валюту</string>
     <string name="remove_currency">Удалить валюту</string>
+    <string name="currency_amount">Сумма в %1$s</string>
+    <string name="no_rate">Нет курса · потяните вниз для синхронизации</string>
+    <string name="copy_all_amounts">Копировать все суммы</string>
+    <string name="remove">Удалить</string>
     <string name="recent_conversions">Недавние конвертации</string>
 
     <!-- Currency Picker -->

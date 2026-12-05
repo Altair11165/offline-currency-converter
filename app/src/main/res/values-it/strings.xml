@@ -58,6 +58,10 @@
     <string name="swap_currencies">Scambia valute</string>
     <string name="add_currency">Aggiungi valuta</string>
     <string name="remove_currency">Rimuovi valuta</string>
+    <string name="currency_amount">Importo in %1$s</string>
+    <string name="no_rate">Nessun tasso · trascina giù per sincronizzare</string>
+    <string name="copy_all_amounts">Copia tutti gli importi</string>
+    <string name="remove">Rimuovi</string>
     <string name="recent_conversions">Conversioni recenti</string>
 
     <!-- Currency Picker -->

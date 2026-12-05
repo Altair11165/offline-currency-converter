@@ -36,8 +36,8 @@ class RtlLayoutUiTest {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
-    fun TC_RTL003_swapButtonDisplayed() {
-        composeTestRule.onNodeWithTag("swap_button")
+    fun TC_RTL003_addRowButtonDisplayed() {
+        composeTestRule.onNodeWithTag("add_row_button")
             .assertIsDisplayed()
     }
 

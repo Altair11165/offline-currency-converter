@@ -169,27 +169,6 @@ class ConvertViewModelTest {
     }
 
     @Test
-    fun `swapCurrencies swaps source and target`() = runTest {
-        coEvery { convertCurrencyUseCase(any(), any(), any()) } returns Result.success(
-            TestFixtures.createConversionResult(
-                sourceCurrency = TestFixtures.USD,
-                targetCurrency = TestFixtures.EUR
-            )
-        )
-
-        viewModel.onSourceCurrencyChange(TestFixtures.USD)
-        viewModel.onTargetCurrencyChange(TestFixtures.EUR)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.swapCurrencies()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertEquals(TestFixtures.EUR, state.sourceCurrency)
-        assertEquals(TestFixtures.USD, state.targetCurrency)
-    }
-
-    @Test
     fun `empty amount clears conversion result`() = runTest {
         coEvery { convertCurrencyUseCase(any(), any(), any()) } returns Result.success(
             TestFixtures.createConversionResult()
@@ -253,15 +232,6 @@ class ConvertViewModelTest {
     }
 
     @Test
-    fun `swapCurrencies loads historical rates from db`() = runTest {
-        viewModel.onSourceCurrencyChange(TestFixtures.USD)
-        viewModel.onTargetCurrencyChange(TestFixtures.EUR)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        io.mockk.verify(atLeast = 1) { historicalRateRepository.observeHistoricalRates(any(), any()) }
-    }
-
-    @Test
     fun `historical rates are exposed in ui state`() = runTest {
         val historicalRates = listOf(
             com.offlinecurrencyconverter.app.data.local.entity.HistoricalRateEntity(
@@ -310,12 +280,12 @@ class ConvertViewModelTest {
 
         val conversions = vm.uiState.value.multiCurrencyConversions
         assertTrue(conversions.isNotEmpty())
-        assertTrue(conversions.any { it.currency.code == "EUR" })
+        assertTrue(conversions.none { it.currency.code == "EUR" })
         assertTrue(conversions.any { it.currency.code == "GBP" })
         assertTrue(conversions.any { it.currency.code == "JPY" })
 
-        val eurResult = conversions.find { it.currency.code == "EUR" }!!
-        assertEquals(92.0, eurResult.convertedAmount ?: 0.0, 0.01)
+        val gbpResult = conversions.find { it.currency.code == "GBP" }!!
+        assertEquals(79.0, gbpResult.convertedAmount ?: 0.0, 0.01)
     }
 
     @Test
@@ -349,7 +319,7 @@ class ConvertViewModelTest {
 
         val conversions = vm.uiState.value.multiCurrencyConversions
         assertTrue(conversions.isNotEmpty())
-        assertEquals(listOf("EUR", "GBP", "JPY"), conversions.map { it.currency.code })
+        assertEquals(listOf("GBP", "JPY"), conversions.map { it.currency.code })
         assertTrue(conversions.all { it.convertedAmount == null })
         assertNull(vm.uiState.value.conversionResult)
     }
@@ -545,5 +515,18 @@ class ConvertViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         coVerify { preferencesManager.saveAmount("250") }
+    }
+
+    @Test
+    fun `rate line follows the row being edited`() = runTest {
+        val vm = rowsViewModel(listOf("GBP"))
+
+        vm.onRowAmountChange(2, "79")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val rate = vm.uiState.value.rowRate!!
+        assertEquals("GBP", rate.from.code)
+        assertEquals("USD", rate.to.code)
+        assertEquals(1 / 0.79, rate.rate, 0.0001)
     }
 }

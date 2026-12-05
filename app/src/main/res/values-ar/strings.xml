@@ -58,6 +58,10 @@
     <string name="swap_currencies">تبديل العملات</string>
     <string name="add_currency">إضافة عملة</string>
     <string name="remove_currency">إزالة العملة</string>
+    <string name="currency_amount">مبلغ %1$s</string>
+    <string name="no_rate">لا يوجد سعر · اسحب للأسفل للمزامنة</string>
+    <string name="copy_all_amounts">نسخ كل المبالغ</string>
+    <string name="remove">إزالة</string>
     <string name="recent_conversions">التحويلات الأخيرة</string>
 
     <!-- Currency Picker -->

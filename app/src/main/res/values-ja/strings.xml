@@ -58,6 +58,10 @@
     <string name="swap_currencies">通貨を入れ替え</string>
     <string name="add_currency">通貨を追加</string>
     <string name="remove_currency">通貨を削除</string>
+    <string name="currency_amount">%1$s の金額</string>
+    <string name="no_rate">レートなし · 下に引いて同期</string>
+    <string name="copy_all_amounts">すべての金額をコピー</string>
+    <string name="remove">削除</string>
     <string name="recent_conversions">最近の変換</string>
 
     <!-- Currency Picker -->

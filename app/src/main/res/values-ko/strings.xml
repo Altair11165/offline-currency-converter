@@ -58,6 +58,10 @@
     <string name="swap_currencies">통화 교환</string>
     <string name="add_currency">통화 추가</string>
     <string name="remove_currency">통화 삭제</string>
+    <string name="currency_amount">%1$s 금액</string>
+    <string name="no_rate">환율 없음 · 아래로 당겨 동기화</string>
+    <string name="copy_all_amounts">모든 금액 복사</string>
+    <string name="remove">삭제</string>
     <string name="recent_conversions">최근 변환</string>
 
     <!-- Currency Picker -->

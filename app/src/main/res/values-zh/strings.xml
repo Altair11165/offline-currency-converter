@@ -58,6 +58,10 @@
     <string name="swap_currencies">交换货币</string>
     <string name="add_currency">添加货币</string>
     <string name="remove_currency">移除货币</string>
+    <string name="currency_amount">%1$s 金额</string>
+    <string name="no_rate">无汇率 · 下拉同步</string>
+    <string name="copy_all_amounts">复制所有金额</string>
+    <string name="remove">移除</string>
     <string name="recent_conversions">最近的转换</string>
 
     <!-- Currency Picker -->
