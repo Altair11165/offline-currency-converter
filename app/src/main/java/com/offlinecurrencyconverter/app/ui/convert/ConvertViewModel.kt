@@ -106,7 +106,11 @@ class ConvertViewModel @Inject constructor(
 
     private fun observeAmountForConversion() {
         viewModelScope.launch {
-            _amount.debounce(300).collect { recompute() }
+            _amount.debounce(300).collect { amount ->
+                recompute()
+                // Saved here: onCleared() runs after viewModelScope is cancelled, so a save there never ran.
+                preferencesManager.saveAmount(amount)
+            }
         }
     }
 
@@ -503,13 +507,6 @@ class ConvertViewModel @Inject constructor(
         val result = _uiState.value.conversionResult ?: return
         viewModelScope.launch {
             recentConversionRepository.saveConversion(result)
-        }
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        viewModelScope.launch {
-            preferencesManager.saveAmount(_amount.value)
         }
     }
 

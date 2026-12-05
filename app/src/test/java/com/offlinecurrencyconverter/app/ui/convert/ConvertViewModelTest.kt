@@ -538,4 +538,12 @@ class ConvertViewModelTest {
         assertEquals(listOf("GBP"), state.extraCurrencies.map { it.code })
         assertEquals(100.0, state.rowValues[0]!!, 0.001)
     }
+
+    @Test
+    fun `typed amount is saved while typing`() = runTest {
+        viewModel.onAmountChange("250")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify { preferencesManager.saveAmount("250") }
+    }
 }
