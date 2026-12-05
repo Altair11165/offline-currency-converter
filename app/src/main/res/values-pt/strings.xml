@@ -56,6 +56,15 @@
     <string name="result">Resultado</string>
     <string name="enter_amount">Digite um valor para converter</string>
     <string name="swap_currencies">Trocar moedas</string>
+    <string name="add_currency">Adicionar moeda</string>
+    <string name="remove_currency">Remover moeda</string>
+    <string name="currency_amount">Valor em %1$s</string>
+    <string name="no_rate">Sem taxa · puxe para baixo para sincronizar</string>
+    <string name="copy_all_amounts">Copiar todos os valores</string>
+    <string name="remove">Remover</string>
+    <string name="trends">Tendências</string>
+    <string name="trend_page">%1$d de %2$d</string>
+    <string name="flip_pair">Inverter o par</string>
     <string name="recent_conversions">Conversões recentes</string>
 
     <!-- Currency Picker -->

@@ -1,112 +1,148 @@
 package com.offlinecurrencyconverter.app.ui.components
 
+import android.widget.Toast
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import android.widget.Toast
 import com.offlinecurrencyconverter.app.R
 import com.offlinecurrencyconverter.app.domain.model.ConversionResult
 import com.offlinecurrencyconverter.app.domain.model.Currency
 import com.offlinecurrencyconverter.app.ui.convert.MultiCurrencyResult
-import java.text.DecimalFormat
+import com.offlinecurrencyconverter.app.ui.convert.RowRate
+import java.util.Locale
 
-private val ResultAreaHeight = 132.dp
+private val ResultAreaHeight = 56.dp
+private val RowShape = RoundedCornerShape(16.dp)
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** One currency row: its currency and the text shown in its amount field. */
+data class CurrencyRow(
+    val currency: Currency?,
+    val text: String,
+    // An amount is entered but this currency has no rate to convert into.
+    val noRate: Boolean = false
+)
+
 @Composable
 fun ConversionCard(
-    amount: String,
-    onAmountChange: (String) -> Unit,
-    sourceCurrency: Currency?,
-    targetCurrency: Currency?,
-    onSourceCurrencyClick: () -> Unit,
-    onTargetCurrencyClick: () -> Unit,
-    onSwap: () -> Unit,
-    conversionResult: ConversionResult?,
+    rows: List<CurrencyRow>,
+    activeRow: Int,
+    onRowAmountChange: (Int, String) -> Unit,
+    onRowCurrencyClick: (Int) -> Unit,
+    rowRate: RowRate?,
     error: String?,
     lastSyncTime: Long?,
     multiCurrencyConversions: List<MultiCurrencyResult> = emptyList(),
     modifier: Modifier = Modifier,
-    detectionInfo: String? = null
+    detectionInfo: String? = null,
+    onRemoveRow: (Int) -> Unit = {},
+    onAddRow: (() -> Unit)? = null
 ) {
-    val focusRequester = remember { FocusRequester() }
+    val focusRequesters = remember(rows.size) { List(rows.size) { FocusRequester() } }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val rowsReady = rows.firstOrNull()?.currency != null
 
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboardController?.show()
+    // Open the keyboard on the row the user last typed in.
+    LaunchedEffect(rowsReady) {
+        if (rowsReady) {
+            focusRequesters.getOrNull(activeRow)?.requestFocus()
+            keyboardController?.show()
+        }
     }
     Card(
         modifier = modifier.fillMaxWidth(),
+        // #8: a darker card than the default, so text stands out in dark mode.
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (detectionInfo != null) {
                 Text(
                     text = detectionInfo,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.testTag("last_sync_info")
+                modifier = Modifier
+                    .padding(bottom = 4.dp)
+                    .testTag("last_sync_info")
             ) {
                 val syncColor = when {
                     lastSyncTime == null -> Color(0xFFD32F2F)
@@ -125,75 +161,35 @@ fun ConversionCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            OutlinedTextField(
-                value = amount,
-                onValueChange = onAmountChange,
-                label = { Text(stringResource(R.string.amount)) },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Done
-                ),
-                trailingIcon = {
-                    if (amount.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                onAmountChange("")
-                                focusRequester.requestFocus()
-                                keyboardController?.show()
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Clear,
-                                contentDescription = stringResource(R.string.clear_search)
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .testTag("amount_input"),
-                singleLine = true
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                CurrencySelectorButton(
-                    currency = sourceCurrency,
-                    label = stringResource(R.string.from),
-                    onClick = onSourceCurrencyClick,
-                    modifier = Modifier.weight(1f).testTag("source_currency_button")
-                )
-
-                IconButton(onClick = onSwap, modifier = Modifier.testTag("swap_button")) {
-                    Icon(
-                        imageVector = Icons.Default.SwapVert,
-                        contentDescription = stringResource(R.string.swap_currencies),
-                        modifier = Modifier.rotate(90f)
+            rows.forEachIndexed { index, row ->
+                key(index, row.currency?.code) {
+                    CurrencyAmountRow(
+                        row = row,
+                        index = index,
+                        active = index == activeRow,
+                        onTextChange = { onRowAmountChange(index, it) },
+                        onCurrencyClick = { onRowCurrencyClick(index) },
+                        // From and To always stay; extra rows can be removed.
+                        onRemove = if (index >= 2) ({ onRemoveRow(index) }) else null,
+                        focusRequester = focusRequesters[index]
                     )
                 }
-
-                CurrencySelectorButton(
-                    currency = targetCurrency,
-                    label = stringResource(R.string.to),
-                    onClick = onTargetCurrencyClick,
-                    modifier = Modifier.weight(1f).testTag("target_currency_button")
-                )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            if (onAddRow != null) {
+                TextButton(
+                    onClick = onAddRow,
+                    modifier = Modifier
+                        .align(Alignment.Start)
+                        .testTag("add_row_button")
+                ) {
+                    Icon(imageVector = Icons.Default.Add, contentDescription = null)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.add_currency))
+                }
+            }
 
-            ConversionResultArea(
-                error = error,
-                conversionResult = conversionResult
-            )
+            ConversionResultArea(error = error, rowRate = rowRate, rows = rows)
 
             if (multiCurrencyConversions.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
@@ -263,20 +259,241 @@ fun ConversionCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CurrencyAmountRow(
+    row: CurrencyRow,
+    index: Int,
+    active: Boolean,
+    onTextChange: (String) -> Unit,
+    onCurrencyClick: () -> Unit,
+    onRemove: (() -> Unit)?,
+    focusRequester: FocusRequester
+) {
+    if (onRemove == null) {
+        CurrencyAmountRowBody(row, index, active, onTextChange, onCurrencyClick, null, focusRequester)
+        return
+    }
+    val dismissState = rememberSwipeToDismissBoxState()
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RowShape)
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.remove),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        },
+        modifier = Modifier.testTag("row_$index"),
+        enableDismissFromStartToEnd = false,
+        onDismiss = { onRemove() }
+    ) {
+        CurrencyAmountRowBody(row, index, active, onTextChange, onCurrencyClick, onRemove, focusRequester)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CurrencyAmountRowBody(
+    row: CurrencyRow,
+    index: Int,
+    active: Boolean,
+    onTextChange: (String) -> Unit,
+    onCurrencyClick: () -> Unit,
+    onRemove: (() -> Unit)?,
+    focusRequester: FocusRequester
+) {
+    val colors = MaterialTheme.colorScheme
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val code = row.currency?.code ?: ""
+    val amountDescription = stringResource(R.string.currency_amount, code)
+    val removeLabel = stringResource(R.string.remove_currency)
+    var field by remember { mutableStateOf(TextFieldValue(row.text, TextRange(row.text.length))) }
+    var selectAllOnTap by remember { mutableStateOf(false) }
+
+    // Show values computed elsewhere (other rows, clearing) without disturbing the user's own edits.
+    LaunchedEffect(row.text) {
+        if (row.text != field.text) {
+            field = TextFieldValue(row.text, TextRange(row.text.length))
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(RowShape)
+            .background(if (active) colors.primaryContainer else colors.surfaceContainerHigh)
+            .then(if (active) Modifier.border(2.dp, colors.primary, RowShape) else Modifier)
+            .semantics {
+                if (onRemove != null) {
+                    customActions = listOf(CustomAccessibilityAction(removeLabel) { onRemove(); true })
+                }
+            }
+            .padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            if (row.noRate) {
+                Text(
+                    text = stringResource(R.string.no_rate),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.testTag("no_rate_$index")
+                )
+            } else {
+                BasicTextField(
+                    value = field,
+                    onValueChange = { edited ->
+                        if (selectAllOnTap && edited.text == field.text) {
+                            // The tap that focused a calculated row: select its value so typing replaces it.
+                            selectAllOnTap = false
+                            field = edited.copy(selection = TextRange(0, edited.text.length))
+                        } else {
+                            selectAllOnTap = false
+                            // First keystroke in a calculated row replaces its value, selected or not.
+                            val typed = if (active) edited.text else typedInto(field.text, edited.text)
+                            // Keep the cursor beside the same digit when separators appear (#6, from PR #7).
+                            val locale = Locale.getDefault()
+                            val formatted = NumberFormatter.formatEditedInput(typed, locale)
+                            field = if (active) {
+                                fun map(offset: Int) = NumberFormatter.mapInputOffset(edited.text, formatted, offset, locale)
+                                edited.copy(
+                                    text = formatted,
+                                    selection = TextRange(map(edited.selection.start), map(edited.selection.end)),
+                                    composition = edited.composition?.let { TextRange(map(it.start), map(it.end)) }
+                                )
+                            } else {
+                                TextFieldValue(formatted, TextRange(formatted.length))
+                            }
+                            if (formatted != row.text || !active) onTextChange(formatted)
+                        }
+                    },
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(
+                        color = colors.onSurface,
+                        fontWeight = if (active) FontWeight.Medium else FontWeight.Normal
+                    ),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done
+                    ),
+                    cursorBrush = SolidColor(colors.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { if (it.isFocused && !active) selectAllOnTap = true }
+                        .testTag(if (index == 0) "amount_input" else "amount_input_$index")
+                        .semantics { contentDescription = amountDescription },
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (field.text.isEmpty()) {
+                                Text(
+                                    text = "0",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
+                )
+            }
+        }
+
+        // Clear only on the row being typed in, so the x has one meaning.
+        if (active && row.text.isNotEmpty()) {
+            IconButton(
+                onClick = {
+                    onTextChange("")
+                    focusRequester.requestFocus()
+                    keyboardController?.show()
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Clear,
+                    contentDescription = stringResource(R.string.clear_search)
+                )
+            }
+        }
+
+        // Tap: pick a currency. Long-press on an extra row: remove it.
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .combinedClickable(onClick = onCurrencyClick, onLongClick = onRemove)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 12.dp)
+                .testTag(
+                    when (index) {
+                        0 -> "source_currency_button"
+                        1 -> "target_currency_button"
+                        else -> "row_currency_$index"
+                    }
+                ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            row.currency?.let { FlagDrawables.getFlagResource(it.code) }?.let { resId ->
+                Image(
+                    painter = painterResource(id = resId),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = code,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurface
+            )
+        }
+    }
+}
+
+/**
+ * What the user typed into [before] to get [after]: the inserted characters, or "" for a deletion.
+ * "92.37" -> "92.375" gives "5"; "92.37" -> "5" (whole value selected) gives "5"; "92.37" -> "92.3" gives "".
+ */
+internal fun typedInto(before: String, after: String): String {
+    val prefix = before.commonPrefixWith(after).length
+    val suffix = before.drop(prefix).commonSuffixWith(after.drop(prefix)).length
+    return after.substring(prefix, after.length - suffix)
+}
+
 @Composable
 private fun ConversionResultArea(
     error: String?,
-    conversionResult: ConversionResult?
+    rowRate: RowRate?,
+    rows: List<CurrencyRow>
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = ResultAreaHeight),
-        contentAlignment = Alignment.TopCenter
+        contentAlignment = Alignment.Center
     ) {
         when {
             error != null -> ConversionError(error)
-            conversionResult != null -> ConversionSuccess(conversionResult)
+            rowRate != null -> RateLine(rowRate, rows)
             else -> ConversionEmpty()
         }
     }
@@ -303,100 +520,45 @@ private fun ConversionError(error: String) {
 }
 
 @Composable
-private fun ConversionSuccess(conversionResult: ConversionResult) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun RateLine(rowRate: RowRate, rows: List<CurrencyRow>) {
+    val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
+    val copyLabel = stringResource(R.string.copy_all_amounts)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = stringResource(R.string.result),
-            style = MaterialTheme.typography.labelMedium,
+            text = "1 ${rowRate.from.code} = ${NumberFormatter.formatRate(rowRate.rate)} ${rowRate.to.code}",
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .testTag("rate_text")
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+        TextButton(
+            onClick = {
+                // Every row with an amount, e.g. "1,000 INR = 10.78 USD = 9.95 EUR".
+                val copyText = rows
+                    .filter { it.currency != null && it.text.isNotEmpty() }
+                    .joinToString(" = ") { "${it.text} ${it.currency!!.code}" }
+                clipboardManager.setText(AnnotatedString(copyText))
+                Toast.makeText(context, R.string.result_copied, Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier
+                .semantics { contentDescription = copyLabel }
+                .testTag("copy_result_button")
         ) {
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = "${conversionResult.targetCurrency.symbol}${
-                    NumberFormatter.formatAmount(conversionResult.targetAmount, 2)
-                }",
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            Icon(
+                imageVector = Icons.Default.ContentCopy,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.weight(1f))
-            val clipboardManager = LocalClipboardManager.current
-            val context = LocalContext.current
-            IconButton(
-                onClick = {
-                    val copyText = "${conversionResult.sourceCurrency.symbol}${
-                        NumberFormatter.formatAmount(conversionResult.sourceAmount, 2)
-                    } ${conversionResult.sourceCurrency.code} = ${conversionResult.targetCurrency.symbol}${
-                        NumberFormatter.formatAmount(conversionResult.targetAmount, 2)
-                    } ${conversionResult.targetCurrency.code} (1 ${conversionResult.sourceCurrency.code} = ${
-                        NumberFormatter.formatRate(conversionResult.rate)
-                    } ${conversionResult.targetCurrency.code})"
-                    clipboardManager.setText(AnnotatedString(copyText))
-                    Toast.makeText(context, R.string.result_copied, Toast.LENGTH_SHORT).show()
-                },
-                modifier = Modifier.testTag("copy_result_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ContentCopy,
-                    contentDescription = stringResource(R.string.copy_result),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-        Text(
-            text = "1 ${conversionResult.sourceCurrency.code} = ${
-                NumberFormatter.formatRate(conversionResult.rate)
-            } ${conversionResult.targetCurrency.code}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-fun CurrencySelectorButton(
-    currency: Currency?,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier
-    ) {
-        if (currency != null) {
-            FlagDrawables.getFlagResource(currency.code)?.let { resId ->
-                Image(
-                    painter = painterResource(id = resId),
-                    contentDescription = "${currency.name} flag",
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-            }
-            Text(
-                text = currency.code,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold
-            )
-        } else {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge
-            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(stringResource(R.string.copy_result))
         }
     }
 }

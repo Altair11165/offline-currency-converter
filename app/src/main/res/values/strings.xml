@@ -39,6 +39,15 @@
     <string name="result">Result</string>
     <string name="enter_amount">Enter an amount to convert</string>
     <string name="swap_currencies">Swap currencies</string>
+    <string name="add_currency">Add currency</string>
+    <string name="remove_currency">Remove currency</string>
+    <string name="currency_amount">%1$s amount</string>
+    <string name="no_rate">No rate · pull down to sync</string>
+    <string name="copy_all_amounts">Copy all amounts</string>
+    <string name="remove">Remove</string>
+    <string name="trends">Trends</string>
+    <string name="trend_page">%1$d of %2$d</string>
+    <string name="flip_pair">Flip pair direction</string>
     <string name="recent_conversions">Recent Conversions</string>
 
     <!-- Currency Picker -->

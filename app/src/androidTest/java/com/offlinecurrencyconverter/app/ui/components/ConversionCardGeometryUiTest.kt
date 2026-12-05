@@ -15,8 +15,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.offlinecurrencyconverter.app.domain.model.ConversionResult
 import com.offlinecurrencyconverter.app.domain.model.Currency
+import com.offlinecurrencyconverter.app.ui.convert.RowRate
 import com.offlinecurrencyconverter.app.ui.theme.OfflineCurrencyConverterTheme
 import kotlin.math.abs
 import org.junit.Assert.assertTrue
@@ -31,13 +31,7 @@ class ConversionCardGeometryUiTest {
     private val usd = Currency(code = "USD", name = "US Dollar", symbol = "$")
     private val eur = Currency(code = "EUR", name = "Euro", symbol = "€")
 
-    private fun result(amount: Double) = ConversionResult(
-        sourceAmount = amount,
-        sourceCurrency = usd,
-        targetAmount = amount * 0.85,
-        targetCurrency = eur,
-        rate = 0.85
-    )
+    private fun rate(value: Double) = RowRate(from = usd, to = eur, rate = value)
 
     @Test
     fun cardGeometry_staysStableAcrossStates() {
@@ -50,7 +44,7 @@ class ConversionCardGeometryUiTest {
     }
 
     private fun assertGeometryStable(fontScale: Float) {
-        var conversionResult by mutableStateOf<ConversionResult?>(null)
+        var rowRate by mutableStateOf<RowRate?>(null)
         var error by mutableStateOf<String?>(null)
 
         composeTestRule.setContent {
@@ -61,14 +55,11 @@ class ConversionCardGeometryUiTest {
                 OfflineCurrencyConverterTheme {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         ConversionCard(
-                            amount = "100",
-                            onAmountChange = {},
-                            sourceCurrency = usd,
-                            targetCurrency = eur,
-                            onSourceCurrencyClick = {},
-                            onTargetCurrencyClick = {},
-                            onSwap = {},
-                            conversionResult = conversionResult,
+                            rows = listOf(CurrencyRow(usd, "100"), CurrencyRow(eur, "85.00")),
+                            activeRow = 0,
+                            onRowAmountChange = { _, _ -> },
+                            onRowCurrencyClick = {},
+                            rowRate = rowRate,
                             error = error,
                             lastSyncTime = null
                         )
@@ -104,21 +95,21 @@ class ConversionCardGeometryUiTest {
         assertStableFrom(emptyY)
 
         error = null
-        conversionResult = result(10.0)
+        rowRate = rate(0.85)
         composeTestRule.waitForIdle()
         assertStableFrom(emptyY)
 
-        conversionResult = result(1_234_567_890.12)
+        rowRate = rate(1_234_567_890.12)
         composeTestRule.waitForIdle()
         assertStableFrom(emptyY)
 
         error = "Conversion failed"
-        conversionResult = null
+        rowRate = null
         composeTestRule.waitForIdle()
         assertStableFrom(emptyY)
 
         error = null
-        conversionResult = result(123.45)
+        rowRate = rate(123.45)
         composeTestRule.waitForIdle()
         assertStableFrom(emptyY)
     }

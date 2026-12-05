@@ -56,6 +56,15 @@
     <string name="result">结果</string>
     <string name="enter_amount">输入要转换的金额</string>
     <string name="swap_currencies">交换货币</string>
+    <string name="add_currency">添加货币</string>
+    <string name="remove_currency">移除货币</string>
+    <string name="currency_amount">%1$s 金额</string>
+    <string name="no_rate">无汇率 · 下拉同步</string>
+    <string name="copy_all_amounts">复制所有金额</string>
+    <string name="remove">移除</string>
+    <string name="trends">走势</string>
+    <string name="trend_page">第 %1$d / %2$d 页</string>
+    <string name="flip_pair">反转方向</string>
     <string name="recent_conversions">最近的转换</string>
 
     <!-- Currency Picker -->

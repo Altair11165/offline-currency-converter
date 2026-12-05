@@ -56,6 +56,15 @@
     <string name="result">Результат</string>
     <string name="enter_amount">Введите сумму для конвертации</string>
     <string name="swap_currencies">Обменять валюты</string>
+    <string name="add_currency">Добавить валюту</string>
+    <string name="remove_currency">Удалить валюту</string>
+    <string name="currency_amount">Сумма в %1$s</string>
+    <string name="no_rate">Нет курса · потяните вниз для синхронизации</string>
+    <string name="copy_all_amounts">Копировать все суммы</string>
+    <string name="remove">Удалить</string>
+    <string name="trends">Динамика</string>
+    <string name="trend_page">%1$d из %2$d</string>
+    <string name="flip_pair">Поменять направление</string>
     <string name="recent_conversions">Недавние конвертации</string>
 
     <!-- Currency Picker -->

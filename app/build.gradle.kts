@@ -62,6 +62,9 @@ android {
             vcsInfo.include = false
         }
         debug {
+            // Personal build: installs next to the F-Droid app instead of replacing it.
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
             enableUnitTestCoverage = true
             enableAndroidTestCoverage = true
         }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -40,14 +41,9 @@ class ConvertScreenUiTest {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
-    fun TC_002_swapCurrencies_verifyChange() {
-        composeTestRule.onNodeWithTag("amount_input")
+    fun TC_002_typeInToRow_verifyChange() {
+        composeTestRule.onNodeWithTag("amount_input_1")
             .performTextInput("100")
-
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithTag("swap_button")
-            .performClick()
 
         composeTestRule.waitForIdle()
     }
@@ -109,18 +105,13 @@ class ConvertScreenUiTest {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
-    fun TC_008_swapButtonChangesCurrencies() {
-        composeTestRule.onNodeWithTag("amount_input")
+    fun TC_008_typingInToRowKeepsFromRow() {
+        composeTestRule.onNodeWithTag("amount_input_1")
             .performTextInput("50")
 
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("swap_button")
-            .performClick()
-
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithTag("swap_button")
+        composeTestRule.onNodeWithTag("amount_input")
             .assertExists()
     }
 
@@ -161,7 +152,8 @@ class ConvertScreenUiTest {
 
         composeTestRule.onNodeWithTag("multi_currency_section")
             .assertExists()
-        composeTestRule.onNodeWithTag("multi_result_EUR")
+        // EUR is the To row, so it is not repeated in Favorites; GBP is a default favorite.
+        composeTestRule.onNodeWithTag("multi_result_GBP")
             .assertTextEquals("-")
     }
 
@@ -234,9 +226,13 @@ class ConvertScreenUiTest {
 
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("amount_input")
-            .assertIsFocused()
+        // The app focuses the row typed in last; earlier tests may have left that on any row.
+        composeTestRule.onNode(isFocused()).assert(amountFieldTag())
     }
+}
+
+private fun amountFieldTag() = SemanticsMatcher("is a row amount field") { node ->
+    SemanticsProperties.TestTag in node.config && node.config[SemanticsProperties.TestTag].startsWith("amount_input")
 }
 
 private fun editableTextIs(expected: String) = SemanticsMatcher("EditableText is $expected") { node ->

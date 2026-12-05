@@ -48,9 +48,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.offlinecurrencyconverter.app.R
 import com.offlinecurrencyconverter.app.ui.components.ConversionCard
+import com.offlinecurrencyconverter.app.ui.components.CurrencyRow
+import com.offlinecurrencyconverter.app.ui.components.TrendPager
 import com.offlinecurrencyconverter.app.ui.components.CurrencyPickerBottomSheet
-import com.offlinecurrencyconverter.app.ui.components.RateChart
-import com.offlinecurrencyconverter.app.ui.components.RateChartSummary
+import com.offlinecurrencyconverter.app.ui.components.NumberFormatter
 import com.offlinecurrencyconverter.app.ui.components.RecentConversionItem
 
 @OptIn(ExperimentalMaterialApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -64,8 +65,19 @@ fun ConvertScreen(
     val currencies by viewModel.currencies.collectAsState()
     val recentConversions by viewModel.recentConversions.collectAsState()
 
-    var showSourceCurrencyPicker by remember { mutableStateOf(false) }
-    var showTargetCurrencyPicker by remember { mutableStateOf(false) }
+    // Row whose currency is being picked; addRowIndex means a new row.
+    var pickerRow by remember { mutableStateOf<Int?>(null) }
+    val addRowIndex = 2 + uiState.extraCurrencies.size
+    val rowCurrencies = listOf(uiState.sourceCurrency, uiState.targetCurrency) + uiState.extraCurrencies
+    val rows = rowCurrencies.mapIndexed { row, currency ->
+        val value = uiState.rowValues.getOrNull(row)
+        CurrencyRow(
+            currency = currency,
+            text = if (row == uiState.activeRow) amount else value?.let { NumberFormatter.formatAmount(it, 2) } ?: "",
+            // Values exist for the other rows, but none for this currency.
+            noRate = row != uiState.activeRow && uiState.rowValues.isNotEmpty() && value == null
+        )
+    }
 
     LaunchedEffect(Unit) {
         viewModel.refreshLastSyncTime()
@@ -146,85 +158,29 @@ fun ConvertScreen(
 
                 item {
                     ConversionCard(
-                        amount = amount,
-                        onAmountChange = viewModel::onAmountChange,
-                        sourceCurrency = uiState.sourceCurrency,
-                        targetCurrency = uiState.targetCurrency,
-                        onSourceCurrencyClick = { showSourceCurrencyPicker = true },
-                        onTargetCurrencyClick = { showTargetCurrencyPicker = true },
-                        onSwap = viewModel::swapCurrencies,
-                        conversionResult = uiState.conversionResult,
+                        rows = rows,
+                        activeRow = uiState.activeRow,
+                        onRowAmountChange = viewModel::onRowAmountChange,
+                        onRowCurrencyClick = { pickerRow = it },
+                        rowRate = uiState.rowRate,
                         error = uiState.error,
                         lastSyncTime = uiState.lastSyncTime,
-                        multiCurrencyConversions = uiState.multiCurrencyConversions
+                        multiCurrencyConversions = uiState.multiCurrencyConversions,
+                        onRemoveRow = viewModel::removeRow,
+                        onAddRow = { pickerRow = addRowIndex }
                     )
                 }
 
-                if (uiState.historicalRatesChart) {
+                // Straight after the card (and its Favorites): one trend page per pair of rows.
+                if (uiState.historicalRatesChart && rowCurrencies.all { it != null }) {
                     item {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("rate_chart"),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.rate_trend,
-                                        uiState.sourceCurrency?.code ?: "",
-                                        uiState.targetCurrency?.code ?: ""
-                                    ),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    listOf(7, 30, 90).forEach { days ->
-                                        FilterChip(
-                                            selected = uiState.selectedDateRange == days,
-                                            onClick = { viewModel.onDateRangeChange(days) },
-                                            label = {
-                                                Text(
-                                                    text = stringResource(
-                                                        R.string.chart_range_days,
-                                                        days
-                                                    )
-                                                )
-                                            }
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                when {
-                                    uiState.filteredHistoricalRates.size >= 2 -> {
-                                        RateChart(
-                                            dataPoints = uiState.filteredHistoricalRates.map { it.date to it.rate }
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        RateChartSummary(
-                                            dataPoints = uiState.filteredHistoricalRates.map { it.date to it.rate }
-                                        )
-                                    }
-                                    else -> {
-                                        Text(
-                                            text = stringResource(R.string.historical_rates_unavailable),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        TrendPager(
+                            rowCurrencies = rowCurrencies.filterNotNull(),
+                            activeRow = uiState.activeRow,
+                            selectedDateRange = uiState.selectedDateRange,
+                            onDateRangeChange = viewModel::onDateRangeChange,
+                            observeRates = viewModel::observeTrend
+                        )
                     }
                 }
 
@@ -254,28 +210,19 @@ fun ConvertScreen(
     }
 
     CurrencyPickerBottomSheet(
-        isVisible = showSourceCurrencyPicker,
+        isVisible = pickerRow != null,
         currencies = currencies,
-        selectedCurrency = uiState.sourceCurrency,
+        selectedCurrency = pickerRow?.let { rowCurrencies.getOrNull(it) },
         recentCurrencies = uiState.recentCurrencies,
         onCurrencySelected = { currency ->
-            viewModel.onSourceCurrencyChange(currency)
-            showSourceCurrencyPicker = false
+            when (val row = pickerRow) {
+                null -> Unit
+                addRowIndex -> viewModel.addRow(currency)
+                else -> viewModel.onRowCurrencyChange(row, currency)
+            }
+            pickerRow = null
         },
-        onDismiss = { showSourceCurrencyPicker = false },
-        onFavoriteToggle = viewModel::onFavoriteToggle
-    )
-
-    CurrencyPickerBottomSheet(
-        isVisible = showTargetCurrencyPicker,
-        currencies = currencies,
-        selectedCurrency = uiState.targetCurrency,
-        recentCurrencies = uiState.recentCurrencies,
-        onCurrencySelected = { currency ->
-            viewModel.onTargetCurrencyChange(currency)
-            showTargetCurrencyPicker = false
-        },
-        onDismiss = { showTargetCurrencyPicker = false },
+        onDismiss = { pickerRow = null },
         onFavoriteToggle = viewModel::onFavoriteToggle
     )
 }

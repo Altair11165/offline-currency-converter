@@ -56,6 +56,15 @@
     <string name="result">परिणाम</string>
     <string name="enter_amount">परिवर्तित करने के लिए राशि दर्ज करें</string>
     <string name="swap_currencies">मुद्राएं बदलें</string>
+    <string name="add_currency">मुद्रा जोड़ें</string>
+    <string name="remove_currency">मुद्रा हटाएँ</string>
+    <string name="currency_amount">%1$s राशि</string>
+    <string name="no_rate">कोई दर नहीं · सिंक करने के लिए नीचे खींचें</string>
+    <string name="copy_all_amounts">सभी राशियाँ कॉपी करें</string>
+    <string name="remove">हटाएँ</string>
+    <string name="trends">रुझान</string>
+    <string name="trend_page">%2$d में से %1$d</string>
+    <string name="flip_pair">जोड़ी की दिशा बदलें</string>
     <string name="recent_conversions">हाल के परिवर्तन</string>
 
     <!-- Currency Picker -->
