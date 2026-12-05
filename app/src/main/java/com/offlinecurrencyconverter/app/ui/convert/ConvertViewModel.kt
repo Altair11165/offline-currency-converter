@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.offlinecurrencyconverter.app.ui.components.NumberFormatter
-import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 data class MultiCurrencyResult(
@@ -293,11 +292,7 @@ class ConvertViewModel @Inject constructor(
             viewModelScope.launch { preferencesManager.saveActiveRow(row) }
         }
         val locale = Locale.getDefault()
-        val symbols = DecimalFormatSymbols.getInstance(locale)
-        val decimalSep = symbols.decimalSeparator
-        val groupingSep = symbols.groupingSeparator
-        val filtered = newAmount.filter { it.isDigit() || it == decimalSep || it == groupingSep || it == ' ' }
-        val formatted = NumberFormatter.formatInput(filtered, locale)
+        val formatted = NumberFormatter.formatEditedInput(newAmount, locale)
         _amount.value = formatted
         saveAmount()
         val parsed = NumberFormatter.parseInput(formatted, locale)
