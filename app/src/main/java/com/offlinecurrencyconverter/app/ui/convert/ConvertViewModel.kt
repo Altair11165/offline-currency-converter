@@ -106,11 +106,7 @@ class ConvertViewModel @Inject constructor(
 
     private fun observeAmountForConversion() {
         viewModelScope.launch {
-            _amount.debounce(300).collect { amount ->
-                recompute()
-                // Saved here: onCleared() runs after viewModelScope is cancelled, so a save there never ran.
-                preferencesManager.saveAmount(amount)
-            }
+            _amount.debounce(300).collect { recompute() }
         }
     }
 
@@ -303,6 +299,7 @@ class ConvertViewModel @Inject constructor(
         val filtered = newAmount.filter { it.isDigit() || it == decimalSep || it == groupingSep || it == ' ' }
         val formatted = NumberFormatter.formatInput(filtered, locale)
         _amount.value = formatted
+        saveAmount()
         val parsed = NumberFormatter.parseInput(formatted, locale)
         // Empty input clears at once; a new row recomputes at once even if the text is unchanged.
         if (formatted.isEmpty() || parsed == null || rowChanged) {
@@ -334,12 +331,20 @@ class ConvertViewModel @Inject constructor(
             state.activeRow == row -> {
                 // Keep the shown amounts: the From row now holds what this row was converting from.
                 _amount.value = state.rowValues.getOrNull(0)?.let { NumberFormatter.formatAmount(it, 2) } ?: ""
+                saveAmount()
                 0
             }
             state.activeRow > row -> state.activeRow - 1
             else -> state.activeRow
         }
         updateExtraCurrencies(state.extraCurrencies.filterIndexed { i, _ -> i != row - 2 }, activeRow, null)
+    }
+
+    // Saved on each user edit, not from the amount flow, so startup can't overwrite the saved value
+    // before it loads. onCleared() can't save: viewModelScope is already cancelled there.
+    private fun saveAmount() {
+        val amount = _amount.value
+        viewModelScope.launch { preferencesManager.saveAmount(amount) }
     }
 
     private fun updateExtraCurrencies(extras: List<Currency>, activeRow: Int, picked: Currency?) {
