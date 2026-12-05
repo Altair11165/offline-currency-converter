@@ -56,6 +56,8 @@
     <string name="result">Ergebnis</string>
     <string name="enter_amount">Geben Sie einen Betrag zum Umrechnen ein</string>
     <string name="swap_currencies">Währungen tauschen</string>
+    <string name="add_currency">Währung hinzufügen</string>
+    <string name="remove_currency">Währung entfernen</string>
     <string name="recent_conversions">Letzte Umrechnungen</string>
 
     <!-- Currency Picker -->

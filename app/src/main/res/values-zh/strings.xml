@@ -56,6 +56,8 @@
     <string name="result">结果</string>
     <string name="enter_amount">输入要转换的金额</string>
     <string name="swap_currencies">交换货币</string>
+    <string name="add_currency">添加货币</string>
+    <string name="remove_currency">移除货币</string>
     <string name="recent_conversions">最近的转换</string>
 
     <!-- Currency Picker -->

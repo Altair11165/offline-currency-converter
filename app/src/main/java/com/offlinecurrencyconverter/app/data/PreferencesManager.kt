@@ -35,6 +35,8 @@ class PreferencesManager @Inject constructor(
         val HISTORICAL_RATES_CHART = booleanPreferencesKey("historical_rates_chart")
         val FAVORITES_INITIALIZED = booleanPreferencesKey("favorites_initialized")
         val AMOUNT = stringPreferencesKey("amount")
+        val EXTRA_CURRENCIES = stringPreferencesKey("extra_currencies")
+        val ACTIVE_ROW = intPreferencesKey("active_row")
         val CHART_DATE_RANGE = intPreferencesKey("chart_date_range")
         val LAST_INSTALLED_VERSION = intPreferencesKey("last_installed_version")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -82,6 +84,14 @@ class PreferencesManager @Inject constructor(
 
     val amount: Flow<String> = dataStore.data.map { prefs ->
         prefs[Keys.AMOUNT] ?: ""
+    }
+
+    val extraCurrencies: Flow<List<String>> = dataStore.data.map { prefs ->
+        prefs[Keys.EXTRA_CURRENCIES]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+    }
+
+    val activeRow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[Keys.ACTIVE_ROW] ?: 0
     }
 
     val chartDateRange: Flow<Int> = dataStore.data.map { prefs ->
@@ -159,6 +169,18 @@ class PreferencesManager @Inject constructor(
     suspend fun saveAmount(amount: String) {
         dataStore.edit { prefs ->
             prefs[Keys.AMOUNT] = amount
+        }
+    }
+
+    suspend fun saveExtraCurrencies(codes: List<String>) {
+        dataStore.edit { prefs ->
+            prefs[Keys.EXTRA_CURRENCIES] = codes.joinToString(",")
+        }
+    }
+
+    suspend fun saveActiveRow(row: Int) {
+        dataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_ROW] = row
         }
     }
 

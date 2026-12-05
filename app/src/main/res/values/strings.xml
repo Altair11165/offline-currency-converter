@@ -39,6 +39,8 @@
     <string name="result">Result</string>
     <string name="enter_amount">Enter an amount to convert</string>
     <string name="swap_currencies">Swap currencies</string>
+    <string name="add_currency">Add currency</string>
+    <string name="remove_currency">Remove currency</string>
     <string name="recent_conversions">Recent Conversions</string>
 
     <!-- Currency Picker -->

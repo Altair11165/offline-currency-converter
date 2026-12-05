@@ -56,6 +56,8 @@
     <string name="result">Résultat</string>
     <string name="enter_amount">Entrez un montant à convertir</string>
     <string name="swap_currencies">Échanger les devises</string>
+    <string name="add_currency">Ajouter une devise</string>
+    <string name="remove_currency">Retirer la devise</string>
     <string name="recent_conversions">Conversions Récentes</string>
 
     <!-- Currency Picker -->

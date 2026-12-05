@@ -52,7 +52,13 @@ data class ConvertUiState(
     val selectedDateRange: Int = 30,
     val multiCurrencyConversions: List<MultiCurrencyResult> = emptyList(),
     val multiCurrencyView: Boolean = false,
-    val historicalRatesChart: Boolean = true
+    val historicalRatesChart: Boolean = true,
+    // Rows are [sourceCurrency, targetCurrency] + extraCurrencies.
+    val extraCurrencies: List<Currency> = emptyList(),
+    // The row the user typed in last; every other row is converted from it.
+    val activeRow: Int = 0,
+    // Converted amount for each row, in row order; empty when there is no amount.
+    val rowValues: List<Double?> = emptyList()
 )
 
 @OptIn(FlowPreview::class)
@@ -100,17 +106,7 @@ class ConvertViewModel @Inject constructor(
 
     private fun observeAmountForConversion() {
         viewModelScope.launch {
-            _amount.debounce(300).collect { amount ->
-                val source = _uiState.value.sourceCurrency ?: return@collect
-                val target = _uiState.value.targetCurrency ?: return@collect
-                val parsedAmount = NumberFormatter.parseInput(amount, Locale.getDefault())
-            if (amount.isNotEmpty() && parsedAmount != null) {
-                    performConversion(parsedAmount, source, target)
-                } else {
-                    _uiState.value = _uiState.value.copy(conversionResult = null)
-                    recomputeMultiCurrency()
-                }
-            }
+            _amount.debounce(300).collect { recompute() }
         }
     }
 
@@ -130,19 +126,19 @@ class ConvertViewModel @Inject constructor(
                         ?: list.getOrNull(1)
                         ?: list.first()
 
+                    val extraCurrencies = preferencesManager.extraCurrencies.first()
+                        .mapNotNull { code -> list.find { it.code == code } }
+                    val activeRow = preferencesManager.activeRow.first()
+                        .takeIf { it in 0 until 2 + extraCurrencies.size } ?: 0
+
                     _uiState.value = _uiState.value.copy(
                         sourceCurrency = sourceCurrency,
-                        targetCurrency = targetCurrency
+                        targetCurrency = targetCurrency,
+                        extraCurrencies = extraCurrencies,
+                        activeRow = activeRow
                     )
 
-                    val amount = NumberFormatter.parseInput(_amount.value, Locale.getDefault())
-                    if (amount != null) {
-                        performConversion(amount, sourceCurrency, targetCurrency)
-                    }
-
-                    if (_uiState.value.multiCurrencyView) {
-                        recomputeMultiCurrency()
-                    }
+                    recompute()
                 }
             }
         }
@@ -217,23 +213,16 @@ class ConvertViewModel @Inject constructor(
                 if (!enabled) {
                     _uiState.value = _uiState.value.copy(multiCurrencyConversions = emptyList())
                 } else {
-                    recomputeMultiCurrency()
+                    recompute()
                 }
             }
         }
         viewModelScope.launch {
             currencies.collect {
                 if (_uiState.value.multiCurrencyView) {
-                    recomputeMultiCurrency()
+                    recompute()
                 }
             }
-        }
-    }
-
-    private fun recomputeMultiCurrency() {
-        val source = _uiState.value.sourceCurrency
-        if (_uiState.value.multiCurrencyView && source != null) {
-            performMultiCurrencyConversion(NumberFormatter.parseInput(_amount.value, Locale.getDefault()), source)
         }
     }
 
@@ -295,7 +284,14 @@ class ConvertViewModel @Inject constructor(
         }
     }
 
-    fun onAmountChange(newAmount: String) {
+    fun onAmountChange(newAmount: String) = onRowAmountChange(0, newAmount)
+
+    fun onRowAmountChange(row: Int, newAmount: String) {
+        val rowChanged = row != _uiState.value.activeRow
+        if (rowChanged) {
+            _uiState.value = _uiState.value.copy(activeRow = row)
+            viewModelScope.launch { preferencesManager.saveActiveRow(row) }
+        }
         val locale = Locale.getDefault()
         val symbols = DecimalFormatSymbols.getInstance(locale)
         val decimalSep = symbols.decimalSeparator
@@ -304,10 +300,52 @@ class ConvertViewModel @Inject constructor(
         val formatted = NumberFormatter.formatInput(filtered, locale)
         _amount.value = formatted
         val parsed = NumberFormatter.parseInput(formatted, locale)
-        if (formatted.isEmpty() || parsed == null) {
-            _uiState.value = _uiState.value.copy(conversionResult = null)
-            recomputeMultiCurrency()
+        // Empty input clears at once; a new row recomputes at once even if the text is unchanged.
+        if (formatted.isEmpty() || parsed == null || rowChanged) {
+            recompute()
         }
+    }
+
+    fun onRowCurrencyChange(row: Int, currency: Currency) {
+        when (row) {
+            0 -> onSourceCurrencyChange(currency)
+            1 -> onTargetCurrencyChange(currency)
+            else -> {
+                val extras = _uiState.value.extraCurrencies.toMutableList()
+                if (row - 2 !in extras.indices) return
+                extras[row - 2] = currency
+                updateExtraCurrencies(extras, _uiState.value.activeRow, currency)
+            }
+        }
+    }
+
+    fun addRow(currency: Currency) {
+        updateExtraCurrencies(_uiState.value.extraCurrencies + currency, _uiState.value.activeRow, currency)
+    }
+
+    fun removeRow(row: Int) {
+        val state = _uiState.value
+        if (row - 2 !in state.extraCurrencies.indices) return
+        val activeRow = when {
+            state.activeRow == row -> {
+                // Keep the shown amounts: the From row now holds what this row was converting from.
+                _amount.value = state.rowValues.getOrNull(0)?.let { NumberFormatter.formatAmount(it, 2) } ?: ""
+                0
+            }
+            state.activeRow > row -> state.activeRow - 1
+            else -> state.activeRow
+        }
+        updateExtraCurrencies(state.extraCurrencies.filterIndexed { i, _ -> i != row - 2 }, activeRow, null)
+    }
+
+    private fun updateExtraCurrencies(extras: List<Currency>, activeRow: Int, picked: Currency?) {
+        _uiState.value = _uiState.value.copy(extraCurrencies = extras, activeRow = activeRow, error = null)
+        viewModelScope.launch {
+            preferencesManager.saveExtraCurrencies(extras.map { it.code })
+            preferencesManager.saveActiveRow(activeRow)
+            picked?.let { preferencesManager.addRecentCurrency(it.code) }
+        }
+        recompute()
     }
 
     fun onSourceCurrencyChange(currency: Currency) {
@@ -316,11 +354,7 @@ class ConvertViewModel @Inject constructor(
             preferencesManager.saveSourceCurrency(currency.code)
             preferencesManager.addRecentCurrency(currency.code)
         }
-        val amount = NumberFormatter.parseInput(_amount.value, Locale.getDefault())
-        if (amount != null) {
-            performConversion(amount, currency, _uiState.value.targetCurrency ?: return)
-        }
-        recomputeMultiCurrency()
+        recompute()
         loadHistoricalRates()
     }
 
@@ -330,11 +364,7 @@ class ConvertViewModel @Inject constructor(
             preferencesManager.saveTargetCurrency(currency.code)
             preferencesManager.addRecentCurrency(currency.code)
         }
-        val amount = NumberFormatter.parseInput(_amount.value, Locale.getDefault())
-        if (amount != null) {
-            performConversion(amount, _uiState.value.sourceCurrency ?: return, currency)
-        }
-        recomputeMultiCurrency()
+        recompute()
         loadHistoricalRates()
     }
 
@@ -360,11 +390,7 @@ class ConvertViewModel @Inject constructor(
             newTarget?.let { preferencesManager.saveTargetCurrency(it.code) }
         }
 
-        val amount = NumberFormatter.parseInput(_amount.value, Locale.getDefault())
-        if (amount != null && newSource != null && newTarget != null) {
-            performConversion(amount, newSource, newTarget)
-        }
-        recomputeMultiCurrency()
+        recompute()
         loadHistoricalRates()
     }
 
@@ -402,25 +428,44 @@ class ConvertViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(filteredHistoricalRates = filtered)
     }
 
-    private fun performConversion(amount: Double, source: Currency, target: Currency) {
+    /**
+     * Converts the typed amount from the active row into every other row, the From -> To
+     * result (chart, copy, recents) and the favorites list.
+     */
+    private fun recompute() {
+        val state = _uiState.value
+        val source = state.sourceCurrency ?: return
+        val target = state.targetCurrency ?: return
+        val rows = listOf(source, target) + state.extraCurrencies
+        val active = rows.getOrElse(state.activeRow) { source }
+        val amount = NumberFormatter.parseInput(_amount.value, Locale.getDefault())
         viewModelScope.launch {
-            val result = convertCurrencyUseCase(amount, source, target)
-            result.fold(
-                onSuccess = { conversion ->
-                    _uiState.value = _uiState.value.copy(
-                        conversionResult = conversion,
-                        error = null
-                    )
-                },
-                onFailure = { error ->
-                    _uiState.value = _uiState.value.copy(
-                        conversionResult = null,
-                        error = error.message
-                    )
+            if (amount == null) {
+                _uiState.value = _uiState.value.copy(conversionResult = null, rowValues = emptyList())
+            } else {
+                val rowValues = rows.map { convertCurrencyUseCase(amount, active, it).getOrNull()?.targetAmount }
+                val result = convertCurrencyUseCase(amount, active, source).mapCatching {
+                    convertCurrencyUseCase(it.targetAmount, source, target).getOrThrow()
                 }
-            )
+                result.fold(
+                    onSuccess = { conversion ->
+                        _uiState.value = _uiState.value.copy(
+                            conversionResult = conversion,
+                            error = null,
+                            rowValues = rowValues
+                        )
+                    },
+                    onFailure = { error ->
+                        _uiState.value = _uiState.value.copy(
+                            conversionResult = null,
+                            error = error.message,
+                            rowValues = rowValues
+                        )
+                    }
+                )
+            }
             if (_uiState.value.multiCurrencyView) {
-                performMultiCurrencyConversion(amount, source)
+                performMultiCurrencyConversion(amount, active)
             }
         }
     }

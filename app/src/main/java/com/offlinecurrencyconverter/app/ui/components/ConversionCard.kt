@@ -17,7 +17,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Card
@@ -29,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -59,7 +62,7 @@ import com.offlinecurrencyconverter.app.domain.model.Currency
 import com.offlinecurrencyconverter.app.ui.convert.MultiCurrencyResult
 import java.text.DecimalFormat
 
-private val ResultAreaHeight = 132.dp
+private val ResultAreaHeight = 56.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,7 +79,14 @@ fun ConversionCard(
     lastSyncTime: Long?,
     multiCurrencyConversions: List<MultiCurrencyResult> = emptyList(),
     modifier: Modifier = Modifier,
-    detectionInfo: String? = null
+    detectionInfo: String? = null,
+    // Text of rows 1.. (To, then extra rows); row 0 is [amount].
+    otherRowTexts: List<String> = emptyList(),
+    extraCurrencies: List<Currency> = emptyList(),
+    onRowAmountChange: (Int, String) -> Unit = { _, _ -> },
+    onRowCurrencyClick: (Int) -> Unit = {},
+    onRemoveRow: (Int) -> Unit = {},
+    onAddRow: (() -> Unit)? = null
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -127,68 +137,59 @@ fun ConversionCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            OutlinedTextField(
-                value = amount,
-                onValueChange = onAmountChange,
-                label = { Text(stringResource(R.string.amount)) },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Done
-                ),
-                trailingIcon = {
-                    if (amount.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                onAmountChange("")
-                                focusRequester.requestFocus()
-                                keyboardController?.show()
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Clear,
-                                contentDescription = stringResource(R.string.clear_search)
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .testTag("amount_input"),
-                singleLine = true
+            CurrencyAmountRow(
+                currency = sourceCurrency,
+                label = stringResource(R.string.from),
+                text = amount,
+                onTextChange = onAmountChange,
+                onCurrencyClick = onSourceCurrencyClick,
+                currencyTag = "source_currency_button",
+                inputTag = "amount_input",
+                focusRequester = focusRequester
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                CurrencySelectorButton(
-                    currency = sourceCurrency,
-                    label = stringResource(R.string.from),
-                    onClick = onSourceCurrencyClick,
-                    modifier = Modifier.weight(1f).testTag("source_currency_button")
-                )
-
-                IconButton(onClick = onSwap, modifier = Modifier.testTag("swap_button")) {
-                    Icon(
-                        imageVector = Icons.Default.SwapVert,
-                        contentDescription = stringResource(R.string.swap_currencies),
-                        modifier = Modifier.rotate(90f)
-                    )
-                }
-
-                CurrencySelectorButton(
-                    currency = targetCurrency,
-                    label = stringResource(R.string.to),
-                    onClick = onTargetCurrencyClick,
-                    modifier = Modifier.weight(1f).testTag("target_currency_button")
+            IconButton(onClick = onSwap, modifier = Modifier.testTag("swap_button")) {
+                Icon(
+                    imageVector = Icons.Default.SwapVert,
+                    contentDescription = stringResource(R.string.swap_currencies)
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            CurrencyAmountRow(
+                currency = targetCurrency,
+                label = stringResource(R.string.to),
+                text = otherRowTexts.getOrElse(0) { "" },
+                onTextChange = { onRowAmountChange(1, it) },
+                onCurrencyClick = onTargetCurrencyClick,
+                currencyTag = "target_currency_button",
+                inputTag = "amount_input_1"
+            )
+
+            extraCurrencies.forEachIndexed { i, currency ->
+                val row = i + 2
+                Spacer(modifier = Modifier.height(8.dp))
+                CurrencyAmountRow(
+                    currency = currency,
+                    label = currency.code,
+                    text = otherRowTexts.getOrElse(row - 1) { "" },
+                    onTextChange = { onRowAmountChange(row, it) },
+                    onCurrencyClick = { onRowCurrencyClick(row) },
+                    currencyTag = "row_currency_$row",
+                    inputTag = "amount_input_$row",
+                    onRemove = { onRemoveRow(row) },
+                    removeTag = "remove_row_$row"
+                )
+            }
+
+            if (onAddRow != null) {
+                TextButton(onClick = onAddRow, modifier = Modifier.testTag("add_row_button")) {
+                    Icon(imageVector = Icons.Default.Add, contentDescription = null)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.add_currency))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             ConversionResultArea(
                 error = error,
@@ -264,6 +265,73 @@ fun ConversionCard(
 }
 
 @Composable
+private fun CurrencyAmountRow(
+    currency: Currency?,
+    label: String,
+    text: String,
+    onTextChange: (String) -> Unit,
+    onCurrencyClick: () -> Unit,
+    currencyTag: String,
+    inputTag: String,
+    focusRequester: FocusRequester? = null,
+    onRemove: (() -> Unit)? = null,
+    removeTag: String = ""
+) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val ownFocus = focusRequester ?: remember { FocusRequester() }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CurrencySelectorButton(
+            currency = currency,
+            label = label,
+            onClick = onCurrencyClick,
+            modifier = Modifier.width(112.dp).testTag(currencyTag)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        OutlinedTextField(
+            value = text,
+            onValueChange = onTextChange,
+            label = { Text(stringResource(R.string.amount)) },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Decimal,
+                imeAction = ImeAction.Done
+            ),
+            trailingIcon = {
+                if (text.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            onTextChange("")
+                            ownFocus.requestFocus()
+                            keyboardController?.show()
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Clear,
+                            contentDescription = stringResource(R.string.clear_search)
+                        )
+                    }
+                }
+            },
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(ownFocus)
+                .testTag(inputTag),
+            singleLine = true
+        )
+        if (onRemove != null) {
+            IconButton(onClick = onRemove, modifier = Modifier.testTag(removeTag)) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.remove_currency)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ConversionResultArea(
     error: String?,
     conversionResult: ConversionResult?
@@ -304,64 +372,43 @@ private fun ConversionError(error: String) {
 
 @Composable
 private fun ConversionSuccess(conversionResult: ConversionResult) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Text(
-            text = stringResource(R.string.result),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = "${conversionResult.targetCurrency.symbol}${
-                    NumberFormatter.formatAmount(conversionResult.targetAmount, 2)
-                }",
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            val clipboardManager = LocalClipboardManager.current
-            val context = LocalContext.current
-            IconButton(
-                onClick = {
-                    val copyText = "${conversionResult.sourceCurrency.symbol}${
-                        NumberFormatter.formatAmount(conversionResult.sourceAmount, 2)
-                    } ${conversionResult.sourceCurrency.code} = ${conversionResult.targetCurrency.symbol}${
-                        NumberFormatter.formatAmount(conversionResult.targetAmount, 2)
-                    } ${conversionResult.targetCurrency.code} (1 ${conversionResult.sourceCurrency.code} = ${
-                        NumberFormatter.formatRate(conversionResult.rate)
-                    } ${conversionResult.targetCurrency.code})"
-                    clipboardManager.setText(AnnotatedString(copyText))
-                    Toast.makeText(context, R.string.result_copied, Toast.LENGTH_SHORT).show()
-                },
-                modifier = Modifier.testTag("copy_result_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ContentCopy,
-                    contentDescription = stringResource(R.string.copy_result),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
         Text(
             text = "1 ${conversionResult.sourceCurrency.code} = ${
                 NumberFormatter.formatRate(conversionResult.rate)
             } ${conversionResult.targetCurrency.code}",
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false).testTag("rate_text")
         )
+        val clipboardManager = LocalClipboardManager.current
+        val context = LocalContext.current
+        IconButton(
+            onClick = {
+                val copyText = "${conversionResult.sourceCurrency.symbol}${
+                    NumberFormatter.formatAmount(conversionResult.sourceAmount, 2)
+                } ${conversionResult.sourceCurrency.code} = ${conversionResult.targetCurrency.symbol}${
+                    NumberFormatter.formatAmount(conversionResult.targetAmount, 2)
+                } ${conversionResult.targetCurrency.code} (1 ${conversionResult.sourceCurrency.code} = ${
+                    NumberFormatter.formatRate(conversionResult.rate)
+                } ${conversionResult.targetCurrency.code})"
+                clipboardManager.setText(AnnotatedString(copyText))
+                Toast.makeText(context, R.string.result_copied, Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.testTag("copy_result_button")
+        ) {
+            Icon(
+                imageVector = Icons.Default.ContentCopy,
+                contentDescription = stringResource(R.string.copy_result),
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 

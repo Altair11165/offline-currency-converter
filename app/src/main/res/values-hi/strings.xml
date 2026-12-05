@@ -56,6 +56,8 @@
     <string name="result">परिणाम</string>
     <string name="enter_amount">परिवर्तित करने के लिए राशि दर्ज करें</string>
     <string name="swap_currencies">मुद्राएं बदलें</string>
+    <string name="add_currency">मुद्रा जोड़ें</string>
+    <string name="remove_currency">मुद्रा हटाएँ</string>
     <string name="recent_conversions">हाल के परिवर्तन</string>
 
     <!-- Currency Picker -->

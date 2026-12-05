@@ -49,6 +49,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.offlinecurrencyconverter.app.R
 import com.offlinecurrencyconverter.app.ui.components.ConversionCard
 import com.offlinecurrencyconverter.app.ui.components.CurrencyPickerBottomSheet
+import com.offlinecurrencyconverter.app.ui.components.NumberFormatter
 import com.offlinecurrencyconverter.app.ui.components.RateChart
 import com.offlinecurrencyconverter.app.ui.components.RateChartSummary
 import com.offlinecurrencyconverter.app.ui.components.RecentConversionItem
@@ -64,8 +65,14 @@ fun ConvertScreen(
     val currencies by viewModel.currencies.collectAsState()
     val recentConversions by viewModel.recentConversions.collectAsState()
 
-    var showSourceCurrencyPicker by remember { mutableStateOf(false) }
-    var showTargetCurrencyPicker by remember { mutableStateOf(false) }
+    // Row whose currency is being picked; addRowIndex means a new row.
+    var pickerRow by remember { mutableStateOf<Int?>(null) }
+    val addRowIndex = 2 + uiState.extraCurrencies.size
+    val rowCurrencies = listOf(uiState.sourceCurrency, uiState.targetCurrency) + uiState.extraCurrencies
+    val rowTexts = rowCurrencies.indices.map { row ->
+        if (row == uiState.activeRow) amount
+        else uiState.rowValues.getOrNull(row)?.let { NumberFormatter.formatAmount(it, 2) } ?: ""
+    }
 
     LaunchedEffect(Unit) {
         viewModel.refreshLastSyncTime()
@@ -146,17 +153,23 @@ fun ConvertScreen(
 
                 item {
                     ConversionCard(
-                        amount = amount,
+                        amount = rowTexts[0],
                         onAmountChange = viewModel::onAmountChange,
                         sourceCurrency = uiState.sourceCurrency,
                         targetCurrency = uiState.targetCurrency,
-                        onSourceCurrencyClick = { showSourceCurrencyPicker = true },
-                        onTargetCurrencyClick = { showTargetCurrencyPicker = true },
+                        onSourceCurrencyClick = { pickerRow = 0 },
+                        onTargetCurrencyClick = { pickerRow = 1 },
                         onSwap = viewModel::swapCurrencies,
                         conversionResult = uiState.conversionResult,
                         error = uiState.error,
                         lastSyncTime = uiState.lastSyncTime,
-                        multiCurrencyConversions = uiState.multiCurrencyConversions
+                        multiCurrencyConversions = uiState.multiCurrencyConversions,
+                        otherRowTexts = rowTexts.drop(1),
+                        extraCurrencies = uiState.extraCurrencies,
+                        onRowAmountChange = viewModel::onRowAmountChange,
+                        onRowCurrencyClick = { pickerRow = it },
+                        onRemoveRow = viewModel::removeRow,
+                        onAddRow = { pickerRow = addRowIndex }
                     )
                 }
 
@@ -254,28 +267,19 @@ fun ConvertScreen(
     }
 
     CurrencyPickerBottomSheet(
-        isVisible = showSourceCurrencyPicker,
+        isVisible = pickerRow != null,
         currencies = currencies,
-        selectedCurrency = uiState.sourceCurrency,
+        selectedCurrency = pickerRow?.let { rowCurrencies.getOrNull(it) },
         recentCurrencies = uiState.recentCurrencies,
         onCurrencySelected = { currency ->
-            viewModel.onSourceCurrencyChange(currency)
-            showSourceCurrencyPicker = false
+            when (val row = pickerRow) {
+                null -> Unit
+                addRowIndex -> viewModel.addRow(currency)
+                else -> viewModel.onRowCurrencyChange(row, currency)
+            }
+            pickerRow = null
         },
-        onDismiss = { showSourceCurrencyPicker = false },
-        onFavoriteToggle = viewModel::onFavoriteToggle
-    )
-
-    CurrencyPickerBottomSheet(
-        isVisible = showTargetCurrencyPicker,
-        currencies = currencies,
-        selectedCurrency = uiState.targetCurrency,
-        recentCurrencies = uiState.recentCurrencies,
-        onCurrencySelected = { currency ->
-            viewModel.onTargetCurrencyChange(currency)
-            showTargetCurrencyPicker = false
-        },
-        onDismiss = { showTargetCurrencyPicker = false },
+        onDismiss = { pickerRow = null },
         onFavoriteToggle = viewModel::onFavoriteToggle
     )
 }
