@@ -49,8 +49,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.offlinecurrencyconverter.app.R
 import com.offlinecurrencyconverter.app.ui.components.ConversionCard
 import com.offlinecurrencyconverter.app.ui.components.CurrencyRow
-import com.offlinecurrencyconverter.app.ui.components.RateChart
-import com.offlinecurrencyconverter.app.ui.components.RateChartSummary
+import com.offlinecurrencyconverter.app.ui.components.TrendPager
 import com.offlinecurrencyconverter.app.ui.components.CurrencyPickerBottomSheet
 import com.offlinecurrencyconverter.app.ui.components.NumberFormatter
 import com.offlinecurrencyconverter.app.ui.components.RecentConversionItem
@@ -172,71 +171,16 @@ fun ConvertScreen(
                     )
                 }
 
-                if (uiState.historicalRatesChart) {
+                // Straight after the card (and its Favorites): one trend page per pair of rows.
+                if (uiState.historicalRatesChart && rowCurrencies.all { it != null }) {
                     item {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("rate_chart"),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.rate_trend,
-                                        uiState.sourceCurrency?.code ?: "",
-                                        uiState.targetCurrency?.code ?: ""
-                                    ),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    listOf(7, 30, 90).forEach { days ->
-                                        FilterChip(
-                                            selected = uiState.selectedDateRange == days,
-                                            onClick = { viewModel.onDateRangeChange(days) },
-                                            label = {
-                                                Text(
-                                                    text = stringResource(
-                                                        R.string.chart_range_days,
-                                                        days
-                                                    )
-                                                )
-                                            }
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                when {
-                                    uiState.filteredHistoricalRates.size >= 2 -> {
-                                        RateChart(
-                                            dataPoints = uiState.filteredHistoricalRates.map { it.date to it.rate }
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        RateChartSummary(
-                                            dataPoints = uiState.filteredHistoricalRates.map { it.date to it.rate }
-                                        )
-                                    }
-                                    else -> {
-                                        Text(
-                                            text = stringResource(R.string.historical_rates_unavailable),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        TrendPager(
+                            rowCurrencies = rowCurrencies.filterNotNull(),
+                            activeRow = uiState.activeRow,
+                            selectedDateRange = uiState.selectedDateRange,
+                            onDateRangeChange = viewModel::onDateRangeChange,
+                            observeRates = viewModel::observeTrend
+                        )
                     }
                 }
 

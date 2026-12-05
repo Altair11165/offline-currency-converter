@@ -62,6 +62,9 @@
     <string name="no_rate">Нет курса · потяните вниз для синхронизации</string>
     <string name="copy_all_amounts">Копировать все суммы</string>
     <string name="remove">Удалить</string>
+    <string name="trends">Динамика</string>
+    <string name="trend_page">%1$d из %2$d</string>
+    <string name="flip_pair">Поменять направление</string>
     <string name="recent_conversions">Недавние конвертации</string>
 
     <!-- Currency Picker -->

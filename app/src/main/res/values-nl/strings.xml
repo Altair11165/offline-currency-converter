@@ -62,6 +62,9 @@
     <string name="no_rate">Geen koers · trek omlaag om te synchroniseren</string>
     <string name="copy_all_amounts">Alle bedragen kopiëren</string>
     <string name="remove">Verwijderen</string>
+    <string name="trends">Trends</string>
+    <string name="trend_page">%1$d van %2$d</string>
+    <string name="flip_pair">Richting omdraaien</string>
     <string name="recent_conversions">Recente conversies</string>
 
     <!-- Currency Picker -->

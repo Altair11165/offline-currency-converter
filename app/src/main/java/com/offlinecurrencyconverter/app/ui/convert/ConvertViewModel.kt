@@ -386,6 +386,10 @@ class ConvertViewModel @Inject constructor(
         }
     }
 
+    /** History for one trend page; pairs without EUR are derived by the repository. */
+    fun observeTrend(base: String, target: String) =
+        historicalRateRepository.observeHistoricalRates(base, target)
+
     private fun loadHistoricalRates() {
         if (!_uiState.value.historicalRatesChart) return
         val source = _uiState.value.sourceCurrency ?: return

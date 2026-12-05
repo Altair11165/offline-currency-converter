@@ -62,6 +62,9 @@
     <string name="no_rate">Aucun taux · tirez vers le bas pour synchroniser</string>
     <string name="copy_all_amounts">Copier tous les montants</string>
     <string name="remove">Retirer</string>
+    <string name="trends">Tendances</string>
+    <string name="trend_page">%1$d sur %2$d</string>
+    <string name="flip_pair">Inverser la paire</string>
     <string name="recent_conversions">Conversions Récentes</string>
 
     <!-- Currency Picker -->

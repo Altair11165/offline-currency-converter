@@ -62,6 +62,9 @@
     <string name="no_rate">レートなし · 下に引いて同期</string>
     <string name="copy_all_amounts">すべての金額をコピー</string>
     <string name="remove">削除</string>
+    <string name="trends">推移</string>
+    <string name="trend_page">%1$d / %2$d</string>
+    <string name="flip_pair">向きを反転</string>
     <string name="recent_conversions">最近の変換</string>
 
     <!-- Currency Picker -->

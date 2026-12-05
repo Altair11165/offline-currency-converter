@@ -45,6 +45,9 @@
     <string name="no_rate">No rate · pull down to sync</string>
     <string name="copy_all_amounts">Copy all amounts</string>
     <string name="remove">Remove</string>
+    <string name="trends">Trends</string>
+    <string name="trend_page">%1$d of %2$d</string>
+    <string name="flip_pair">Flip pair direction</string>
     <string name="recent_conversions">Recent Conversions</string>
 
     <!-- Currency Picker -->
