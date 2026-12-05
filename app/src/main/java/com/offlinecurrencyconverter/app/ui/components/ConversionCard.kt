@@ -119,6 +119,8 @@ fun ConversionCard(
     }
     Card(
         modifier = modifier.fillMaxWidth(),
+        // #8: a darker card than the default, so text stands out in dark mode.
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
